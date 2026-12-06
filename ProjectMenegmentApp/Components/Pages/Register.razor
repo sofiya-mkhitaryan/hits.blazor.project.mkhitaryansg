@@ -1,0 +1,85 @@
+﻿@page "/register"
+@rendermode InteractiveServer
+@using ProjectMenegmentApp.Services
+@inject ProjectService ProjectService
+@inject SessionState SessionState
+@inject NavigationManager Navigation
+
+<PageTitle>Регистрация — Система управления проектами</PageTitle>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="mb-2">Регистрация</h3>
+                <p class="text-muted small mb-4">
+                    Создайте аккаунт, чтобы получить доступ к проектам и задачам.
+                </p>
+
+                @if (!string.IsNullOrEmpty(errorMessage))
+                {
+                    <div class="alert alert-danger">@errorMessage</div>
+                }
+
+                <div class="mb-3">
+                    <label class="form-label">Имя или фамилия *</label>
+                    <input class="form-control" placeholder="Например: Анна Смирнова" @bind="name" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Email *</label>
+                    <input type="email" class="form-control" placeholder="name@example.com" @bind="email" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Пароль *</label>
+                    <input type="password" class="form-control" placeholder="Придумайте пароль (от 4 символов)" @bind="password" />
+                </div>
+
+                <button class="btn btn-primary w-100 py-2" @onclick="HandleRegister">
+                    Зарегистрироваться и открыть проекты
+                </button>
+
+                <hr class="my-4" />
+
+                <div class="text-center small">
+                    Уже есть аккаунт? <a href="login">Войти</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string name = "";
+    private string email = "";
+    private string password = "";
+    private string errorMessage = "";
+
+    private async Task HandleRegister()
+    {
+        errorMessage = "";
+
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            errorMessage = "Заполните Email и пароль.";
+            return;
+        }
+
+        if (password.Length < 4)
+        {
+            errorMessage = "Пароль должен быть не короче 4 символов.";
+            return;
+        }
+
+        var (success, error, user) = await ProjectService.RegisterUserAsync(name, email, password);
+        if (!success || user == null)
+        {
+            errorMessage = error;
+            return;
+        }
+
+        SessionState.SetUser(user);
+        Navigation.NavigateTo("/projects");
+    }
+}

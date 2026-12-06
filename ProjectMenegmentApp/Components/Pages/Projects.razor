@@ -1,0 +1,336 @@
+﻿@page "/projects"
+@rendermode InteractiveServer
+@using ProjectMenegmentApp.Models
+@using ProjectMenegmentApp.Data
+@using ProjectMenegmentApp.Services
+@inject ProjectService ProjectService
+@inject SessionState SessionState
+@inject NavigationManager Navigation
+
+<PageTitle>Проекты и задачи</PageTitle>
+@if (!SessionState.IsAuthenticated)
+{
+    <div class="card shadow-sm p-4 mt-3 text-center">
+        <h4>Доступ к проектам открывается после входа</h4>
+        <p class="text-muted mt-2">
+            Зарегистрируйтесь или войдите в свой аккаунт, чтобы создавать проекты, назначать исполнителей и отслеживать прогресс.
+        </p>
+        <div class="d-flex justify-content-center gap-2 mt-2">
+            <a class="btn btn-primary" href="register">Зарегистрироваться</a>
+            <a class="btn btn-outline-primary" href="login">Войти</a>
+        </div>
+    </div>
+}
+else
+{
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Система управления проектами</h3>
+    <span class="text-muted">Сегодня: @DateTime.Today.ToString("dd.MM.yyyy")</span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary h-100">
+            <div class="card-body">
+                <div class="small">Всего проектов</div>
+                <div class="fs-3 fw-bold">@projects.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white bg-success h-100">
+            <div class="card-body">
+                <div class="small">Выполнено задач</div>
+                <div class="fs-3 fw-bold">@CompletedTasksCount из @TotalTasksCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card bg-light border h-100">
+            <div class="card-body">
+                <div class="small text-muted">Общий прогресс</div>
+                <div class="fs-3 fw-bold text-dark">@OverallProgress%</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-white @(OverdueProjectsCount > 0 ? "bg-danger" : "bg-secondary") h-100">
+            <div class="card-body">
+                <div class="small">Просрочено проектов</div>
+                <div class="fs-3 fw-bold">@OverdueProjectsCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4 p-3 shadow-sm">
+    <h5 class="mb-3">Создать новый проект</h5>
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small text-muted mb-1">Название проекта *</label>
+            <input class="form-control" placeholder="Например: Разработка сайта" @bind="newProject.Title" />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small text-muted mb-1">Краткое описание</label>
+            <input class="form-control" placeholder="Цель или суть проекта" @bind="newProject.Description" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small text-muted mb-1">Дедлайн</label>
+            <input type="date" class="form-control" @bind="newProject.Deadline" />
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100" @onclick="CreateProject">+ Создать</button>
+        </div>
+    </div>
+</div>
+
+<div class="row g-2 mb-3 align-items-center">
+    <div class="col-md-5">
+        <input class="form-control" placeholder="Поиск по названию проекта..." @bind="searchQuery" @bind:event="oninput" />
+    </div>
+    <div class="col-md-7 d-flex gap-2 flex-wrap justify-content-md-end">
+        <button class="btn btn-sm @(currentFilter == "all" ? "btn-dark" : "btn-outline-secondary")"
+                @onclick='() => currentFilter = "all"'>
+            Все (@projects.Count)
+        </button>
+        <button class="btn btn-sm @(currentFilter == "active" ? "btn-primary" : "btn-outline-primary")"
+                @onclick='() => currentFilter = "active"'>
+            В работе
+        </button>
+        <button class="btn btn-sm @(currentFilter == "done" ? "btn-success" : "btn-outline-success")"
+                @onclick='() => currentFilter = "done"'>
+            Завершённые
+        </button>
+        <button class="btn btn-sm @(currentFilter == "overdue" ? "btn-danger" : "btn-outline-danger")"
+                @onclick='() => currentFilter = "overdue"'>
+            Просроченные
+        </button>
+    </div>
+</div>
+
+@if (!FilteredProjects.Any())
+{
+    <div class="alert alert-light border text-center py-4">
+        Проектов пока нет или ничего не найдено по выбранному фильтру. Создайте первый проект выше!
+    </div>
+}
+
+@foreach (var project in FilteredProjects)
+{
+    int total = project.Tasks.Count;
+    int done = project.Tasks.Count(t => t.IsCompleted);
+    int percent = total == 0 ? 0 : (int)((double)done / total * 100);
+    bool isProjectDone = total > 0 && done == total;
+    int daysLeft = (project.Deadline.Date - DateTime.Today).Days;
+
+    <div class="card mb-4 shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <strong class="fs-5">@project.Title</strong>
+                @if (!string.IsNullOrWhiteSpace(project.Description))
+                {
+                    <span class="text-muted ms-2">— @project.Description</span>
+                }
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                @if (isProjectDone)
+                {
+                    <span class="badge bg-success">Завершён</span>
+                }
+                else if (daysLeft < 0)
+                {
+                    <span class="badge bg-danger">Просрочен на @Math.Abs(daysLeft) дн. (до @project.Deadline.ToString("dd.MM.yyyy"))</span>
+                }
+                else if (daysLeft == 0)
+                {
+                    <span class="badge bg-warning text-dark">Дедлайн сегодня! (@project.Deadline.ToString("dd.MM.yyyy"))</span>
+                }
+                else
+                {
+                    <span class="badge bg-secondary">Дедлайн: @project.Deadline.ToString("dd.MM.yyyy") (осталось @daysLeft дн.)</span>
+                }
+
+                <button class="btn btn-sm btn-outline-danger" title="Удалить проект" @onclick="() => DeleteProject(project.Id)">
+                    Удалить
+                </button>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="mb-3">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span>Прогресс выполнения</span>
+                    <span class="fw-bold">@percent% (@done из @total задач)</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                    <div class="progress-bar @(isProjectDone ? "bg-success" : "bg-primary")" style="width: @percent%"></div>
+                </div>
+            </div>
+
+            @if (project.Tasks.Any())
+            {
+                <ul class="list-group mb-3">
+                    @foreach (var task in project.Tasks)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <input type="checkbox" class="form-check-input me-2"
+                                       checked="@task.IsCompleted"
+                                       @onchange="() => ToggleTask(task)" />
+                                <span style="@(task.IsCompleted ? "text-decoration: line-through; color: gray;" : "")">
+                                    @task.Title
+                                </span>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-info text-dark">
+                                    @(task.AssignedUser?.UserName ?? "Не назначен")
+                                </span>
+                                <button class="btn btn-sm btn-link text-danger text-decoration-none p-0 px-1"
+                                        title="Удалить задачу"
+                                        @onclick="() => DeleteTask(task.Id)">
+                                    ✕
+                                </button>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="text-muted small mb-3">В этом проекте пока нет задач. Добавьте первую задачу ниже.</p>
+            }
+
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <input class="form-control form-control-sm"
+                           placeholder="Название новой задачи..."
+                           @bind="newTaskTitles[project.Id]" />
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select form-select-sm" @bind="selectedUserIds[project.Id]">
+                        <option value="">-- Выберите участника --</option>
+                        @foreach (var user in users)
+                        {
+                            <option value="@user.Id">@user.UserName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-sm btn-outline-primary w-100" @onclick="() => AddTask(project.Id)">
+                        + Задача
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+}
+@code {
+    private List<ProjectItem> projects = new();
+    private List<ApplicationUser> users = new();
+    private ProjectItem newProject = new();
+
+    private Dictionary<int, string> newTaskTitles = new();
+    private Dictionary<int, string> selectedUserIds = new();
+
+    private string searchQuery = "";
+    private string currentFilter = "all";
+
+    private int TotalTasksCount => projects.Sum(p => p.Tasks.Count);
+    private int CompletedTasksCount => projects.Sum(p => p.Tasks.Count(t => t.IsCompleted));
+    private int OverallProgress => TotalTasksCount == 0 ? 0 : (int)((double)CompletedTasksCount / TotalTasksCount * 100);
+
+    private int OverdueProjectsCount => projects.Count(p =>
+        p.Deadline.Date < DateTime.Today &&
+        !(p.Tasks.Count > 0 && p.Tasks.All(t => t.IsCompleted)));
+
+    private IEnumerable<ProjectItem> FilteredProjects
+    {
+        get
+        {
+            var result = projects.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                result = result.Where(p => p.Title.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (currentFilter == "active")
+            {
+                result = result.Where(p => p.Tasks.Count == 0 || p.Tasks.Any(t => !t.IsCompleted));
+            }
+            else if (currentFilter == "done")
+            {
+                result = result.Where(p => p.Tasks.Count > 0 && p.Tasks.All(t => t.IsCompleted));
+            }
+            else if (currentFilter == "overdue")
+            {
+                result = result.Where(p => p.Deadline.Date < DateTime.Today && !(p.Tasks.Count > 0 && p.Tasks.All(t => t.IsCompleted)));
+            }
+
+            return result;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        projects = await ProjectService.GetProjectsAsync();
+        users = await ProjectService.GetUsersAsync();
+
+        foreach (var p in projects)
+        {
+            if (!newTaskTitles.ContainsKey(p.Id)) newTaskTitles[p.Id] = "";
+            if (!selectedUserIds.ContainsKey(p.Id)) selectedUserIds[p.Id] = "";
+        }
+    }
+
+    private async Task CreateProject()
+    {
+        if (string.IsNullOrWhiteSpace(newProject.Title)) return;
+
+        await ProjectService.AddProjectAsync(newProject);
+        newProject = new ProjectItem();
+        await LoadData();
+    }
+
+    private async Task DeleteProject(int projectId)
+    {
+        await ProjectService.DeleteProjectAsync(projectId);
+        await LoadData();
+    }
+
+    private async Task AddTask(int projectId)
+    {
+        if (!newTaskTitles.ContainsKey(projectId) || string.IsNullOrWhiteSpace(newTaskTitles[projectId]))
+            return;
+
+        var task = new TaskItem
+        {
+            Title = newTaskTitles[projectId],
+            ProjectItemId = projectId,
+            AssignedUserId = string.IsNullOrEmpty(selectedUserIds[projectId]) ? null : selectedUserIds[projectId]
+        };
+
+        await ProjectService.AddTaskAsync(task);
+        newTaskTitles[projectId] = "";
+        await LoadData();
+    }
+
+    private async Task ToggleTask(TaskItem task)
+    {
+        await ProjectService.ToggleTaskStatusAsync(task);
+    }
+
+    private async Task DeleteTask(int taskId)
+    {
+        await ProjectService.DeleteTaskAsync(taskId);
+        await LoadData();
+    }
+}

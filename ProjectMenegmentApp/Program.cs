@@ -40,6 +40,8 @@ namespace ProjectMenegmentApp
                 .AddDefaultTokenProviders();
 
             builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
+            builder.Services.AddScoped<ProjectMenegmentApp.Services.ProjectService>();
+            builder.Services.AddScoped<ProjectMenegmentApp.Services.SessionState>();
 
             var app = builder.Build();
 

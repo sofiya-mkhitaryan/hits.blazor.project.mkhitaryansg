@@ -1,7 +1,65 @@
 ﻿@page "/"
+@rendermode InteractiveServer
+@using ProjectMenegmentApp.Services
+@inject SessionState SessionState
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Главная — Система управления проектами</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="p-4 mb-4 bg-light rounded-3 border">
+    <h1 class="display-6 fw-bold">Система управления проектами</h1>
+    <p class="fs-5 text-muted mt-2">
+        Удобная платформа для планирования проектов, распределения задач между участниками и контроля сроков в реальном времени.
+    </p>
 
-Welcome to your new app.
+    @if (SessionState.IsAuthenticated)
+    {
+        <div class="alert alert-success mt-3 mb-3">
+            Вы вошли как <strong>@SessionState.CurrentUser?.UserName</strong>. Доступ к проектам открыт!
+        </div>
+        <a class="btn btn-success btn-lg" href="projects">Перейти к проектам</a>
+    }
+    else
+    {
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <a class="btn btn-primary btn-lg" href="register">Зарегистрироваться</a>
+            <a class="btn btn-outline-primary btn-lg" href="login">Войти в аккаунт</a>
+        </div>
+    }
+</div>
+
+<h4 class="mb-3">Почему это удобно</h4>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Прозрачное планирование</h5>
+                <p class="card-text text-muted">
+                    Все проекты, описания и дедлайны собраны в одном месте — сразу видно, что в работе, а что просрочено.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Распределение задач по команде</h5>
+                <p class="card-text text-muted">
+                    Назначайте исполнителей из зарегистрированных участников, отмечайте готовность задач и удаляйте лишнее.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Живая отчётность и прогресс</h5>
+                <p class="card-text text-muted">
+                    Прогресс-бар каждого проекта и общие показатели сверху пересчитываются мгновенно при отметке задач.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
